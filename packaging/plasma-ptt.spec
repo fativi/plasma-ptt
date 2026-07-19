@@ -1,7 +1,7 @@
 Name:           plasma-ptt
 Version:        1.0
 Release:        1%{?dist}
-Summary:        A Wayland-compatible Push-to-Talk background daemon for KDE Plasma and PipeWire
+Summary:        Wayland-compatible push-to-talk daemon for KDE Plasma and PipeWire
 BuildArch:      noarch
 
 License:        GPLv3
@@ -12,7 +12,9 @@ Requires:       python3-evdev
 Requires:       python3-pyqt6
 
 %description
-Plasma Push-to-Talk (PTT) is a lightweight background daemon that intercepts raw hardware events directly from /dev/input/ to provide flawless, system-wide microphone muting and unmuting without relying on window focus or Wayland-restricted keyloggers.
+Plasma Push-to-Talk (PTT) is a lightweight daemon that reads raw hardware
+events from /dev/input/ for system-wide microphone muting and unmuting,
+without relying on window focus or Wayland keyloggers.
 
 %prep
 %autosetup -n plasma-ptt

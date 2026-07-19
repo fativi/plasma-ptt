@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 # Build a simple .deb package using dpkg-deb
+# Run from the repo root: bash packaging/build_deb.sh
 
 PKG_NAME="plasma-ptt"
 VERSION=$(grep -m1 '__version__' plasma-ptt.py | cut -d'"' -f2)
@@ -22,8 +23,9 @@ Version: $VERSION
 Architecture: $ARCH
 Maintainer: Brian (fativi)
 Depends: python3-evdev, python3-pyqt6
-Description: A Wayland-compatible Push-to-Talk background daemon designed for KDE Plasma and PipeWire.
- It intercepts raw hardware events directly from /dev/input/ to provide flawless, system-wide microphone muting and unmuting without relying on window focus or Wayland-restricted keyloggers.
+Description: Wayland-compatible push-to-talk daemon for KDE Plasma and PipeWire.
+ Reads raw hardware events from /dev/input/ for system-wide microphone
+ muting and unmuting without relying on window focus or Wayland keyloggers.
 EOF
 
 # 3. Create postinst script to inform the user about the input group
@@ -53,4 +55,4 @@ dpkg-deb --build "$DEB_DIR"
 # 6. Cleanup
 rm -rf "$DEB_DIR"
 
-echo "=== Success! Debian package created: ${DEB_DIR}.deb ==="
+echo "=== Done: ${DEB_DIR}.deb ==="

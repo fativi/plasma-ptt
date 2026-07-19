@@ -47,6 +47,10 @@ plasma-ptt-git/
 *.pkg.tar.zst
 *.pkg.tar.xz
 
+# deb build output
+plasma-ptt_*/
+*.deb
+
 # OS Generated
 .DS_Store
 .DS_Store?
