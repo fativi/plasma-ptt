@@ -15,6 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import sys
+import copy
 import json
 import os
 import struct
@@ -29,7 +30,7 @@ import getpass
 from pathlib import Path
 import evdev
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # --- DEVICE & PROTOCOL CONSTANTS ---
 VALVE_VENDOR_ID = 0x28DE
@@ -894,6 +895,10 @@ def get_friendly_device_name(path_str):
 
 
 class SetupDialog(QDialog):
+    capture_started = pyqtSignal()
+    capture_finished = pyqtSignal()
+    preview_config_changed = pyqtSignal(dict)
+
     def __init__(self, current_config=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Plasma PTT Setup")
@@ -995,6 +1000,7 @@ class SetupDialog(QDialog):
         mic_layout.addWidget(QLabel("Select the audio source to mute/unmute (falls back to system default):"))
         self.mic_combo = QComboBox()
         self.populate_mics()
+        self.mic_combo.currentIndexChanged.connect(self._emit_preview_config)
         mic_layout.addWidget(self.mic_combo)
 
         mic_group.setLayout(mic_layout)
@@ -1067,6 +1073,17 @@ class SetupDialog(QDialog):
             if 0 <= idx < len(self.devices):
                 del self.devices[idx]
         self.refresh_devices_list()
+        self._emit_preview_config()
+
+    def _build_config_dict(self):
+        return {
+            'devices': copy.deepcopy(self.devices),
+            'mic_device': self.mic_combo.currentData(),
+            'toggle_trigger': copy.deepcopy(self.toggle_trigger),
+        }
+
+    def _emit_preview_config(self, *_args):
+        self.preview_config_changed.emit(self._build_config_dict())
 
     def populate_mics(self):
         self.mic_combo.addItem("Default Source (System Default)", "default")
@@ -1146,12 +1163,13 @@ class SetupDialog(QDialog):
 
     def toggle_capture(self):
         if self.capture_thread:
-            self.reset_capture_ui()
+            self.reset_capture_ui(emit_finished=True)
             return
         targets = self._capture_targets_for(self.selected_device)
         if not targets:
             QMessageBox.warning(self, "No Devices", "No readable input devices found.")
             return
+        self.capture_started.emit()
         self.capture_btn.setText("Press any button... (Cancel)")
         self.capture_mode = 'ptt'
         self.disable_ui_for_capture()
@@ -1162,12 +1180,13 @@ class SetupDialog(QDialog):
 
     def start_toggle_capture(self):
         if self.capture_thread:
-            self.reset_capture_ui()
+            self.reset_capture_ui(emit_finished=True)
             return
         targets = self._capture_targets_for(self.toggle_selected_device)
         if not targets:
             QMessageBox.warning(self, "No Devices", "No readable input devices found.")
             return
+        self.capture_started.emit()
         self.toggle_capture_btn.setText("Press any button... (Cancel)")
         self.capture_mode = 'toggle'
         self.disable_ui_for_capture()
@@ -1179,6 +1198,7 @@ class SetupDialog(QDialog):
     def clear_toggle_trigger(self):
         self.toggle_trigger = None
         self.toggle_display_label.setText(self._format_toggle_text())
+        self._emit_preview_config()
 
     def disable_ui_for_capture(self):
         self.capture_btn.setEnabled(False)
@@ -1208,13 +1228,14 @@ class SetupDialog(QDialog):
         else:
             self.toggle_trigger = trigger
             self.toggle_display_label.setText(self._format_toggle_text())
-        self.reset_capture_ui()
+        self.reset_capture_ui(emit_finished=False)
+        self._emit_preview_config()
 
     def on_capture_error(self, err_msg):
         QMessageBox.warning(self, "Capture Error", f"Failed to capture: {err_msg}")
-        self.reset_capture_ui()
+        self.reset_capture_ui(emit_finished=True)
 
-    def reset_capture_ui(self):
+    def reset_capture_ui(self, emit_finished=False):
         if self.capture_thread:
             self.capture_thread.stop()
             self.capture_thread.wait()
@@ -1231,6 +1252,8 @@ class SetupDialog(QDialog):
         if hasattr(self, 'toggle_device_combo'):
             self.toggle_device_combo.setEnabled(True)
         self.button_box.setEnabled(True)
+        if emit_finished:
+            self.capture_finished.emit()
 
     def save_and_accept(self):
         if not self.devices:
@@ -1421,7 +1444,7 @@ class InputThread(QThread):
                         hidraw_active[hpath] = fd
                         hidraw_state[fd] = {
                             'path': hpath,
-                            'prev_buttons': 0,
+                            'prev_buttons': None,
                             'last_report': now,
                             'pressed': set(),
                         }
@@ -1496,6 +1519,11 @@ class InputThread(QThread):
 
                             st['last_report'] = now
                             prev = st['prev_buttons']
+                            if prev is None:
+                                # Establish baseline from the first packet so a button still
+                                # being released right after Setup capture won't spuriously fire.
+                                st['prev_buttons'] = btns
+                                continue
                             if btns == prev:
                                 continue
 
@@ -1708,15 +1736,42 @@ class PTTApp:
             self.evdev_thread.wait()
             self.evdev_thread = None
 
-    def open_setup(self):
-        self.stop_evdev_thread()
+    def _reset_transmit_state(self):
         if self.pressed_count > 0 or self.is_transmitting:
             self.pressed_count = 0
             self.is_transmitting = False
             if self.ptt_enabled:
                 self.set_mic_mute('1')
             self.update_icon()
-        
+
+    def _apply_live_config(self, new_config):
+        """Hot-reload the active input listener and mic target without closing Setup."""
+        old_mic = self.config.get('mic_device', 'default') if self.config else 'default'
+        new_mic = new_config.get('mic_device', 'default') if new_config else 'default'
+
+        self.stop_evdev_thread()
+        self._reset_transmit_state()
+
+        if old_mic != new_mic and self.ptt_enabled:
+            # Unmute previous mic before switching mute management to the new one
+            self.set_mic_mute('0')
+
+        self.config = copy.deepcopy(new_config)
+
+        if old_mic != new_mic and self.ptt_enabled:
+            self.set_mic_mute('1')
+
+        devices = self.config.get('devices', [])
+        if not devices and 'device_path' in self.config:
+            devices = [{'device_path': self.config['device_path'], 'button_code': self.config.get('button_code')}]
+        if devices:
+            self.start_evdev_thread()
+
+    def open_setup(self):
+        if getattr(self, '_setup_open', False):
+            return
+        self._setup_open = True
+
         # Check permissions
         try:
             groups = [g.gr_name for g in grp.getgrall() if getpass.getuser() in g.gr_mem]
@@ -1730,25 +1785,42 @@ class PTTApp:
         except Exception as e:
             print(f"Failed group check: {e}")
 
-        dialog = SetupDialog(self.config)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.config = dialog.current_config
-            # Enable systemd user service after saving
-            try:
-                subprocess.run(['systemctl', '--user', 'daemon-reload'], check=False)
-                res = subprocess.run(['systemctl', '--user', 'enable', '--now', 'plasma-ptt.service'], capture_output=True, text=True)
-                if res.returncode != 0:
-                    print(f"Failed to enable systemd service: {res.stderr}")
-            except Exception as e:
-                print(f"Exception starting service: {e}")
+        saved_config = copy.deepcopy(self.config)
+        try:
+            dialog = SetupDialog(self.config)
+
+            def _pause_for_capture():
+                self.stop_evdev_thread()
+                self._reset_transmit_state()
+
+            def _resume_after_capture():
+                self._apply_live_config(dialog._build_config_dict())
+
+            dialog.capture_started.connect(_pause_for_capture)
+            dialog.capture_finished.connect(_resume_after_capture)
+            dialog.preview_config_changed.connect(self._apply_live_config)
+
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self._apply_live_config(dialog.current_config)
+                # Enable systemd user service after saving
+                try:
+                    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=False)
+                    res = subprocess.run(['systemctl', '--user', 'enable', '--now', 'plasma-ptt.service'], capture_output=True, text=True)
+                    if res.returncode != 0:
+                        print(f"Failed to enable systemd service: {res.stderr}")
+                except Exception as e:
+                    print(f"Exception starting service: {e}")
+            else:
+                # Revert any live preview changes back to the last saved configuration
+                self._apply_live_config(saved_config)
+        finally:
+            self._setup_open = False
 
         devices = self.config.get('devices', [])
         if not devices and self.config and 'device_path' in self.config:
             devices = [{'device_path': self.config['device_path']}]
 
-        if devices:
-            self.start_evdev_thread()
-        else:
+        if not devices:
             print("No devices configured, exiting...")
             self.quit_app()
 

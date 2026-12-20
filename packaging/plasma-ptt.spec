@@ -1,5 +1,5 @@
 Name:           plasma-ptt
-Version:        1.1.0
+Version:        1.2.0
 Release:        1%{?dist}
 Summary:        Wayland-compatible push-to-talk daemon for KDE Plasma and PipeWire
 BuildArch:      noarch
@@ -42,6 +42,10 @@ echo "systemctl --user enable --now plasma-ptt.service"
 /usr/share/plasma-ptt/sounds/
 
 %changelog
+* Sun Dec 20 2026 Brian <fativi@github.com> - 1.2.0-1
+- Keep Push-to-Talk active with live config preview while Setup dialog is open (reverting cleanly on Cancel)
+- Establish initial Triton HID button baseline on connect to prevent stray triggers after capture
+
 * Sun Dec 20 2026 Brian <fativi@github.com> - 1.1.0-1
 - Add direct passive hidraw support for the 2026 Steam Controller (Puck/Wired/BLE), including rear grip buttons (L4/R4/L5/R5)
 - Discover virtual (uinput) and Bluetooth input devices, add EV_ABS D-pad/trigger support, and add Auto-detect button capture

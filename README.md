@@ -38,6 +38,7 @@ chmod +x install.sh
 The installer launches a GUI configuration dialog for managing your push-to-talk devices.
 
 - **Add triggers:** Leave **Any Device (Auto-detect on press)** selected (or pick a specific device), click **Capture Button**, and press the key, mouse button, gamepad button, D-pad direction, trigger, or Steam Controller rear grip (`L4`/`R4`/`L5`/`R5`) you want to map.
+- **Live testing:** Push-to-Talk remains active while the Setup dialog is open and hot-reloads as you add/remove triggers or change microphones so you can test changes before clicking **Save** (or click **Cancel** to revert).
 - **Refresh devices:** Click **Refresh** if you turn on or plug in a controller while the Setup dialog is already open.
 - **Remove devices:** Highlight a trigger in the list and click **Remove Selected Device**.
 - **Hotplugging:** Wireless and Bluetooth controllers can be turned off and back on freely—the daemon waits for them to reconnect automatically.
