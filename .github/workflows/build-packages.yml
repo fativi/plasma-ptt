@@ -16,8 +16,8 @@ jobs:
 
       - name: Build DEB package
         run: |
-          chmod +x build_deb.sh
-          ./build_deb.sh
+          chmod +x packaging/build_deb.sh
+          ./packaging/build_deb.sh
       
       - name: Upload DEB to Release
         uses: softprops/action-gh-release@v2
@@ -38,7 +38,7 @@ jobs:
       - name: Build RPM package
         run: |
           mkdir -p ~/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-          cp plasma-ptt.spec ~/rpmbuild/SPECS/
+          cp packaging/plasma-ptt.spec ~/rpmbuild/SPECS/
           
           # Extract version and update spec
           VERSION=$(grep -m1 '__version__' plasma-ptt.py | cut -d'"' -f2)
