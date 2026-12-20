@@ -6,10 +6,13 @@ Instead of relying on window focus or Wayland-restricted keyloggers, it reads ra
 
 ## Features
 
-- **Wayland & X11 compatible:** Intercepts hardware events directly using `evdev` (mice, keyboards, controllers, and joysticks).
+- **Wayland & X11 compatible:** Intercepts hardware events directly using `evdev` (USB, Bluetooth, and virtual `uinput` mice, keyboards, controllers, and joysticks) and passive `hidraw` for direct Steam Controller input.
+- **Steam Controller (2026) Direct HID support:** Reads physical buttons—including rear grip buttons (`L4`, `R4`, `L5`, `R5`)—directly over `hidraw` (Wireless Puck, Wired USB-C, and Bluetooth LE) both in-game and on the desktop, without relying on Steam Input.
+- **Gamepad D-pad & trigger support:** Supports both digital buttons (`EV_KEY`) and gamepad D-pad hats / analog triggers (`EV_ABS`).
+- **Auto-detect button capture:** Select **Any Device (Auto-detect on press)** in Setup to automatically detect which device and button you press—no guessing between composite interfaces.
 - **Multi-device support:** Configure multiple input devices simultaneously.
-- **Hotplugging:** Configured USB/wireless devices (such as DualSense controllers) automatically reconnect when plugged in or turned on.
-- **Stuck-state prevention:** Detects disconnected devices and releases any active PTT signals.
+- **Hotplugging:** Configured USB, Bluetooth, virtual, and wireless devices (such as DualSense and Steam Controllers) automatically reconnect when plugged in or woken up.
+- **Stuck-state prevention:** Detects disconnected or sleeping devices and automatically releases any active PTT signals.
 - **Mic overlap:** Keeps the microphone open as long as at least one configured PTT button is held down.
 - **PipeWire integration:** Uses `wpctl` to mute/unmute the default audio source.
 - **System tray indicator:** A PyQt6 tray icon showing the current microphone state.
@@ -34,9 +37,12 @@ chmod +x install.sh
 
 The installer launches a GUI configuration dialog for managing your push-to-talk devices.
 
-- **Add devices:** Select an input device from the dropdown, click **Capture Button**, and press the key/button you want to map.
-- **Remove devices:** Highlight a device in the list and click **Remove Selected Device**.
-- **Hotplugging:** Wireless devices (like joysticks or DualSense controllers) can be configured while disconnected. The daemon waits for them to reconnect.
+- **Add triggers:** Leave **Any Device (Auto-detect on press)** selected (or pick a specific device), click **Capture Button**, and press the key, mouse button, gamepad button, D-pad direction, trigger, or Steam Controller rear grip (`L4`/`R4`/`L5`/`R5`) you want to map.
+- **Refresh devices:** Click **Refresh** if you turn on or plug in a controller while the Setup dialog is already open.
+- **Remove devices:** Highlight a trigger in the list and click **Remove Selected Device**.
+- **Hotplugging:** Wireless and Bluetooth controllers can be turned off and back on freely—the daemon waits for them to reconnect automatically.
+
+> **Note for Steam Controller Direct HID:** Direct `hidraw` access uses the standard `uaccess` udev permissions installed by Steam (`steam-devices` / `60-steam-input.rules`).
 
 To reconfigure your bindings at any time:
 
